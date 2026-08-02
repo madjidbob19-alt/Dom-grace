@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>لعبة سرعة الأرقام</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background-color: #0f172a;
+            color: #f8fafc;
+            text-align: center;
+            padding: 20px;
+            margin: 0;
+        }
+        .container {
+            max-width: 350px;
+            margin: 30px auto;
+            background: #1e293b;
+            padding: 20px;
+            border-radius: 12px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.5);
+        }
+        .stats-bar {
+            display: flex;
+            justify-content: space-between;
+            background: #334155;
+            padding: 8px 12px;
+            border-radius: 6px;
+            margin-bottom: 15px;
+            font-size: 14px;
+        }
+        .settings, .game-screen, .result-screen {
+            display: none;
+        }
+        .active {
+            display: block;
+        }
+        select, button {
+            width: 100%;
+            padding: 12px;
+            margin: 10px 0;
+            border-radius: 8px;
+            border: none;
+            font-size: 16px;
+            font-weight: bold;
+        }
+        select {
+            background: #334155;
+            color: white;
+            text-align: center;
+        }
+        button {
+            background-color: #3b82f6;
+            color: white;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+        button:hover {
+            background-color: #2563eb;
+        }
+        .number-display {
+            font-size: 60px;
+            font-weight: bold;
+            color: #38bdf8;
+            margin: 30px 0;
+            height: 80px;
+        }
+        .option-btn {
+            background-color: #475569;
+            margin: 8px 0;
+        }
+        .option-btn:hover {
+            background-color: #64748b;
+        }
+        .timer {
+            color: #f43f5e;
+            font-size: 18px;
+            margin-bottom: 10px;
+        }
+        .feedback {
+            font-size: 18px;
+            font-weight: bold;
+            margin: 15px 0;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <h2>لعبة سرعة الأرقام</h2>
+
+        <!-- شريط المعلومات (النقاط وأعلى نتيجة) -->
+        <div class="stats-bar">
+            <span>النقاط: <strong id="currentScore">0</strong></span>
+            <span>أعلى نتيجة: <strong id="highScore">0</strong></span>
+        </div>
+
+        <!-- شاشة الإعدادات -->
+        <div id="settingsScreen" class="active">
+            <p>اختر مدة اللعبة (بالثواني):</p>
+            <select id="gameDuration">
+                <option value="5">5 ثوانٍ</option>
+                <option value="10" selected>10 ثوانٍ</option>
+                <option value="15">15 ثانية</option>
+            </select>
+
+            <p>سرعة تغيير الأرقام:</p>
+            <select id="gameSpeed">
+                <option value="800">بطيء نسبياً</option>
+                <option value="500" selected>متوسط</option>
+                <option value="250">سريع جداً (ثلثي ثانية)</option>
+            </select>
+
+            <button onclick="startGame()">ابدأ التحدي</button>
+        </div>
+
+        <!-- شاشة اللعب (عرض الأرقام) -->
+        <div id="gameScreen" class="game-screen">
+            <div class="timer">الوقت الباقي: <span id="timeLeft">10</span> ث</div>
+            <p>تابع الأرقام واحفظ المجموع:</p>
+            <div class="number-display" id="numBox">-</div>
+        </div>
+
+        <!-- شاشة الاختيارات والنتيجة -->
+        <div id="resultScreen" class="result-screen">
+            <h3>انتهى الوقت! اختر الإجابة الصحيحة:</h3>
+            <div class="feedback" id="feedbackText"></div>
+            <div id="optionsContainer"></div>
+            <button onclick="resetToSettings()" style="background-color: #64748b; margin-top: 15px;">الرجوع للإعدادات</button>
+        </div>
+    </div>
+
+    <script>
+        let duration, speed;
+        let timer, interval;
+        let currentSum = 0;
+        let score = 0;
+        let highScore = localStorage.getItem('speedGameHighScore') || 0;
+
+        // تحديث أعلى نتيجة في الواجهة عند فتح اللعبة
+        document.getElementById('highScore').innerText = highScore;
+
+        function startGame() {
+            duration = parseInt(document.getElementById('gameDuration').value);
+            speed = parseInt(document.getElementById('gameSpeed').value);
+
+            currentSum = 0;
+
+            document.getElementById('settingsScreen').classList.remove('active');
+            document.getElementById('resultScreen').classList.remove('active');
+            document.getElementById('gameScreen').classList.add('active');
+
+            let timeLeft = duration;
+            document.getElementById('timeLeft').innerText = timeLeft;
+
+            // حلقة تغيير الأرقام
+            interval = setInterval(() => {
+                let randomNum = Math.floor(Math.random() * 10) + 1;
+                currentSum += randomNum;
+                document.getElementById('numBox').innerText = randomNum;
+            }, speed);
+
+            // عداد الوقت الإجمالي
+            timer = setInterval(() => {
+                timeLeft--;
+                document.getElementById('timeLeft').innerText = timeLeft;
+
+                if (timeLeft <= 0) {
+                    clearInterval(interval);
+                    clearInterval(timer);
+                    showResults();
+                }
+            }, 1000);
+        }
+
+        function showResults() {
+            document.getElementById('gameScreen').classList.remove('active');
+            document.getElementById('resultScreen').classList.add('active');
+
+            let container = document.getElementById('optionsContainer');
+            container.innerHTML = '';
+            document.getElementById('feedbackText').innerText = '';
+
+            // توليد إجابتين خاطئتين وإجابة صحيحة
+            let wrong1 = currentSum + Math.floor(Math.random() * 5) + 1;
+            let wrong2 = currentSum - Math.floor(Math.random() * 5) - 1;
+            if (wrong2 < 0) wrong2 = 0;
+            if (wrong1 === currentSum) wrong1 += 2;
+
+            let options = [currentSum, wrong1, wrong2];
+            options.sort(() => Math.random() - 0.5);
+
+            options.forEach(opt => {
+                let btn = document.createElement('button');
+                btn.className = 'option-btn';
+                btn.innerText = opt;
+                btn.onclick = () => {
+                    checkAnswer(opt);
+                };
+                container.appendChild(btn);
+            });
+        }
+
+        function checkAnswer(selectedOpt) {
+            let feedback = document.getElementById('feedbackText');
+            
+            // تعطيل الأزرار بعد الاختيار حتى لا يضغط مرتين
+            let buttons = document.querySelectorAll('.option-btn');
+            buttons.forEach(b => b.disabled = true);
+
+            if (selectedOpt === currentSum) {
+                score += 10; // ربح 10 نقاط للإجابة الصحيحة
+                feedback.style.color = "#4ade80";
+                feedback.innerHTML = "🎉 إجابة صحيحة! (+10 نقاط)";
+            } else {
+                score = 0; // خسارة النقاط عند الإجابة الخاطئة
+                feedback.style.color = "#f87171";
+                feedback.innerHTML = "❌ خطأ! المجموع الصحيح كان: " + currentSum;
+            }
+
+            document.getElementById('currentScore').innerText = score;
+
+            // التحقق من أعلى نتيجة وتخزينها
+            if (score > highScore) {
+                highScore = score;
+                localStorage.setItem('speedGameHighScore', highScore);
+                document.getElementById('highScore').innerText = highScore;
+            }
+
+            // زر لإعادة اللعب مباشرة
+            setTimeout(() => {
+                let playAgainBtn = document.createElement('button');
+                playAgainBtn.innerText = "جولة أخرى 🔄";
+                playAgainBtn.style.backgroundColor = "#22c55e";
+                playAgainBtn.onclick = () => startGame();
+                document.getElementById('optionsContainer').appendChild(playAgainBtn);
+            }, 500);
+        }
+
+        function resetToSettings() {
+            document.getElementById('resultScreen').classList.remove('active');
+            document.getElementById('settingsScreen').classList.add('active');
+        }
+    </script>
+
+</body>
+</html>
